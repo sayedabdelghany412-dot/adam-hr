@@ -1,0 +1,10 @@
+{
+  "name": "ADAM HR",
+  "short_name": "ADAM HR",
+  "description": "HR management & attendance - Developed & Owned by Sayed Abdelghany",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#f3f5f8",
+  "theme_color": "#0f2747",
+  "icons": [{ "src": "icons/icon.svg", "sizes": "any", "type": "image/svg+xml" }]
+}
