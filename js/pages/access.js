@@ -5,7 +5,7 @@ import { ICON, modal, ok, busy, table, confirmBox, promptBox, fail, toast } from
 export async function render(ctx) {
   const { root, api } = ctx;
   let tab = 'users';
-  root.innerHTML = `<div class="page-head"><div><h1>Devices &amp; Access</h1><p>Only authorized e-mail addresses can register, only you can approve accounts, and only approved devices can be used.</p></div></div>
+  root.innerHTML = `<div class="page-head"><div><h1>Devices &amp; Access</h1><p>Only e-mail addresses you add can register. An e-mail you link to an employee is already approved: the account and its first device work at once. Any later device still needs your approval.</p></div></div>
     <section class="card"><div class="tabs" data-tabs></div><div data-body></div></section>`;
   const body = root.querySelector('[data-body]');
 
@@ -100,7 +100,7 @@ export async function render(ctx) {
         const g = (n) => el.querySelector(`[name=${n}]`).value.trim();
         try { await api.rpc('save_authorized_email', { p_email: g('email'), p_employee_id: g('emp') || null, p_role: 'employee', p_note: g('note') }); }
         catch (e) { el.querySelector('[data-e]').textContent = e.message; return false; }
-        ok('E-mail authorized. Send the invitation so they can register.'); draw();
+        ok('E-mail authorized. When it is linked to an employee, the account is approved as soon as they register.'); draw();
       } }] });
       const setActive = (email, active, btn) => busy(btn, async () => {
         const a = emails.find((x) => x.email === email);

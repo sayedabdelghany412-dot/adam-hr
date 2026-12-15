@@ -105,6 +105,7 @@ export async function render(ctx) {
       { label: 'Late', text: (r) => `${r.late_count} (${r.late_minutes}m)`, value: (r) => r.late_count }, { label: 'Early', text: (r) => `${r.early_count} (${r.early_minutes}m)`, value: (r) => r.early_count },
       { label: 'Missing sign-out', text: (r) => String(r.missing_signouts), value: (r) => r.missing_signouts },
       { label: 'Working hours', text: (r) => hours(r.worked_minutes), value: (r) => Number(hours(r.worked_minutes)) },
+      { label: 'Overtime hours', text: (r) => hours(r.overtime_minutes || 0), value: (r) => Number(hours(r.overtime_minutes || 0)) },
       { label: 'Attendance %', text: (r) => pct(r.attendance_pct), value: (r) => r.attendance_pct },
       { label: 'Score', text: (r) => String(r.evaluation.score ?? '-'), value: (r) => r.evaluation.score }, { label: 'Level', text: (r) => r.evaluation.level }];
     const spec = { title: `Attendance summary - ${empLabel()}`, subtitle: `${date(st.from)} - ${date(st.to)}`, columns: cols, rows, landscape: true };

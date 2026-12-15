@@ -39,6 +39,7 @@ export async function render(ctx) {
       { label: 'Hours', html: (r) => (r.worked_minutes ? mins(r.worked_minutes) : '-'), cls: 'num' },
       { label: 'Late', html: (r) => (r.late_minutes ? `${r.late_minutes - r.late_excused}m${r.late_excused ? ` <span class="sub">(${r.late_excused} excused)</span>` : ''}` : '-'), cls: 'num' },
       { label: 'Early', html: (r) => (r.early_minutes ? `${r.early_minutes - r.early_excused}m` : '-'), cls: 'num' },
+      { label: 'Overtime', html: (r) => (r.overtime_minutes > 0 ? mins(r.overtime_minutes) : '-'), cls: 'num' },
       { label: 'Status', html: (r) => pill(r.status) + (r.corrected ? ' <span class="pill info">corrected</span>' : '') + (r.notes ? `<div class="sub">${esc(r.notes)}</div>` : '') },
       { label: '', cls: 'actions', html: (r) => `<button class="btn sm" data-fix="${r.employee_id}">Correct</button>` },
     ], rows, { empty: 'No employees for this day.' });

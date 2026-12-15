@@ -146,12 +146,13 @@ export function dailyPdf({ jsPDF, autoTable }, d) {
   y = kpiRow(doc, y, [['Late arrivals', t.late, '#f08a24'], ['Early departures', t.early, '#c96a0e'], ['Not signed out', t.missing_signout, '#c23934'], ['On leave', t.on_leave, '#2763b8']]);
   doc.setFont('helvetica', 'normal'); doc.setFontSize(9); doc.setTextColor(74, 90, 114);
   doc.text(`Approved permissions today: ${t.approved_permissions}    Pending permission requests: ${t.pending_permissions}    Pending leave requests: ${t.pending_leaves}`, 32, y + 4);
-  autoTable(doc, { ...tableStyle, startY: y + 14,
+  doc.text(`Overtime today: ${t.overtime || 0} employee(s), ${fmtHours(t.overtime_minutes || 0)} h in total`, 32, y + 16);
+  autoTable(doc, { ...tableStyle, startY: y + 26,
     columns: [{ header: 'Employee Name', dataKey: 'name' }, { header: 'ID', dataKey: 'code' }, { header: 'Sign In', dataKey: 'in' }, { header: 'Sign Out', dataKey: 'out' },
-      { header: 'Late Minutes', dataKey: 'late' }, { header: 'Working Hours', dataKey: 'hours' }, { header: 'Status', dataKey: 'status' }],
+      { header: 'Late Minutes', dataKey: 'late' }, { header: 'Working Hours', dataKey: 'hours' }, { header: 'Overtime', dataKey: 'ot' }, { header: 'Status', dataKey: 'status' }],
     body: d.rows.map((r) => ({ name: r.full_name, code: r.employee_code, in: r.sign_in || '-', out: r.sign_out || '-', late: r.late_minutes > 0 ? r.late_minutes : '-',
-      hours: r.worked_minutes ? fmtHours(r.worked_minutes) : '-', status: statusLabel(r.status) })),
-    columnStyles: { in: { halign: 'center' }, out: { halign: 'center' }, late: { halign: 'center' }, hours: { halign: 'center' } },
+      hours: r.worked_minutes ? fmtHours(r.worked_minutes) : '-', ot: r.overtime_minutes > 0 ? fmtHours(r.overtime_minutes) : '-', status: statusLabel(r.status) })),
+    columnStyles: { in: { halign: 'center' }, out: { halign: 'center' }, late: { halign: 'center' }, hours: { halign: 'center' }, ot: { halign: 'center' } },
     didParseCell: statusCell });
   const lists = [['Not signed in', d.not_signed_in], ['Not signed out', d.missing_signout],
     ['Permission requests (approved today / pending)', d.permissions.map((p) => `${p.full_name} - ${PERM[p.type] || p.type}, ${fmtShort(p.date)}, ${p.minutes} min (${p.status}) - ${p.reason}`)],
@@ -191,6 +192,7 @@ function employeeSection(doc, autoTable, m, e, startY) {
     ['Total late arrivals', s.late_count, 'Unpaid / other leave days', `${s.unpaid_leave_days} / ${s.other_leave_days}`],
     ['Total late minutes (unexcused)', s.late_minutes, 'Early departures', `${s.early_count} (${s.early_minutes} min)`],
     ['Total working hours', fmtHours(s.worked_minutes), 'Missing sign-outs', s.missing_signouts],
+    ['Overtime hours', fmtHours(s.overtime_minutes || 0), 'Overtime days', s.overtime_days || 0],
     ['Average daily working hours', fmtHours(s.avg_daily_minutes), 'Approved permissions', `${s.approved_permissions} (${s.approved_permission_minutes} min)`],
     ['Attendance percentage', pct(s.attendance_pct), 'Punctuality score', ev.punctuality === null || ev.punctuality === undefined ? '-' : `${ev.punctuality} / ${(ev.weights || {}).punctuality ?? 40}`],
   ];
@@ -208,10 +210,10 @@ function employeeSection(doc, autoTable, m, e, startY) {
   // daily sheet
   autoTable(doc, { ...tableStyle, startY: doc.lastAutoTable.finalY + 10,
     columns: [{ header: 'Date', dataKey: 'date' }, { header: 'Day', dataKey: 'day' }, { header: 'Sign In', dataKey: 'in' }, { header: 'Sign Out', dataKey: 'out' },
-      { header: 'Hours', dataKey: 'hours' }, { header: 'Late', dataKey: 'late' }, { header: 'Status', dataKey: 'status' }, { header: 'Notes', dataKey: 'notes' }],
+      { header: 'Hours', dataKey: 'hours' }, { header: 'Late', dataKey: 'late' }, { header: 'OT', dataKey: 'ot' }, { header: 'Status', dataKey: 'status' }, { header: 'Notes', dataKey: 'notes' }],
     body: e.daily.map((d) => ({ date: fmtShort(d.date), day: d.day, in: d.sign_in || '-', out: d.sign_out || '-', hours: d.worked_minutes ? fmtHours(d.worked_minutes) : '-',
-      late: d.late_minutes > 0 ? d.late_minutes : '-', status: statusLabel(d.status), notes: d.notes || '' })),
-    columnStyles: { notes: { cellWidth: 150, fontSize: 7.4 }, in: { halign: 'center' }, out: { halign: 'center' }, hours: { halign: 'center' }, late: { halign: 'center' } },
+      late: d.late_minutes > 0 ? d.late_minutes : '-', ot: d.overtime_minutes > 0 ? fmtHours(d.overtime_minutes) : '-', status: statusLabel(d.status), notes: d.notes || '' })),
+    columnStyles: { notes: { cellWidth: 140, fontSize: 7.4 }, in: { halign: 'center' }, out: { halign: 'center' }, hours: { halign: 'center' }, late: { halign: 'center' }, ot: { halign: 'center' } },
     didParseCell: statusCell });
 }
 
@@ -251,10 +253,10 @@ export function consolidatedMonthlyPdf({ jsPDF, autoTable }, m) {
   doc.setFont('helvetica', 'normal'); doc.setFontSize(9); doc.setTextColor(...GREY);
   doc.text(`Period ${fmtShort(m.from)} - ${fmtShort(m.to)}${m.complete ? '' : ' (month in progress)'}  |  ${m.employees.length} employee(s)  |  Generated ${fmtStamp(m.generated_at)}`, 32, 100);
   autoTable(doc, { ...tableStyle, startY: 112,
-    head: [['Employee', 'ID', 'Present', 'Absent', 'Leave', 'Late (min)', 'Early', 'Hours', 'Attendance', 'Score', 'Evaluation']],
+    head: [['Employee', 'ID', 'Present', 'Absent', 'Leave', 'Late (min)', 'Early', 'Hours', 'Overtime', 'Attendance', 'Score', 'Evaluation']],
     body: m.employees.map((e) => { const s = e.summary, ev = e.evaluation || {}; return [e.info.full_name, e.info.employee_code, `${s.present_days}/${s.expected_days}`, s.absent_days, s.leave_days,
-      `${s.late_count} (${s.late_minutes})`, s.early_count, fmtHours(s.worked_minutes), pct(s.attendance_pct), ev.score ?? '-', ev.level || 'Not rated']; }),
-    columnStyles: { 2: { halign: 'center' }, 3: { halign: 'center' }, 4: { halign: 'center' }, 5: { halign: 'center' }, 6: { halign: 'center' }, 7: { halign: 'center' }, 8: { halign: 'center' }, 9: { halign: 'center', fontStyle: 'bold' } } });
+      `${s.late_count} (${s.late_minutes})`, s.early_count, fmtHours(s.worked_minutes), fmtHours(s.overtime_minutes || 0), pct(s.attendance_pct), ev.score ?? '-', ev.level || 'Not rated']; }),
+    columnStyles: { 2: { halign: 'center' }, 3: { halign: 'center' }, 4: { halign: 'center' }, 5: { halign: 'center' }, 6: { halign: 'center' }, 7: { halign: 'center' }, 8: { halign: 'center' }, 9: { halign: 'center' }, 10: { halign: 'center', fontStyle: 'bold' } } });
   m.employees.forEach((e) => { doc.addPage(); employeeSection(doc, autoTable, m, e, 86); });
   pdfFrame(doc, 'Monthly Attendance Report (consolidated)', m.month_name);
   return doc;
@@ -313,22 +315,22 @@ export function monthlyExcel(ExcelJS, m) {
   const sub = `${m.month_name} (${m.from} to ${m.to}) - generated ${fmtStamp(m.generated_at)} - Africa/Cairo`;
   const sumHead = ['Employee', 'ID', 'Department', 'Working days', 'Expected days', 'Present days', 'Absence days', 'Annual leave', 'Sick leave', 'Casual leave',
     'Unpaid leave', 'Other leave', 'Late arrivals', 'Late minutes', 'Early departures', 'Early minutes', 'Missing sign-outs', 'Working hours', 'Avg daily hours',
-    'Attendance %', 'Punctuality score', 'Overall score', 'Evaluation'];
+    'Overtime days', 'Overtime hours', 'Attendance %', 'Punctuality score', 'Overall score', 'Evaluation'];
   const ws = wb.addWorksheet('Summary');
   sheetHeader(ws, 'Monthly Summary', sub, sumHead.length);
   const end = addTable(ws, 4, sumHead, m.employees.map((e) => { const s = e.summary, ev = e.evaluation || {}; return [e.info.full_name, e.info.employee_code, e.info.department || '',
     s.working_days, s.expected_days, s.present_days, s.absent_days, s.annual_leave_days, s.sick_leave_days, s.casual_leave_days, s.unpaid_leave_days, s.other_leave_days,
     s.late_count, s.late_minutes, s.early_count, s.early_minutes, s.missing_signouts, Number(fmtHours(s.worked_minutes)), Number(fmtHours(s.avg_daily_minutes)),
-    s.attendance_pct === null ? null : Number(s.attendance_pct), ev.punctuality ?? null, ev.score ?? null, ev.level || 'Not rated']; }));
+    s.overtime_days || 0, Number(fmtHours(s.overtime_minutes || 0)), s.attendance_pct === null ? null : Number(s.attendance_pct), ev.punctuality ?? null, ev.score ?? null, ev.level || 'Not rated']; }));
   styleSheet(ws, [24, 10, 16]); footer(ws, end);
   const ws2 = wb.addWorksheet('Daily records');
-  const dHead = ['Employee', 'ID', 'Date', 'Day', 'Sign in', 'Sign out', 'Working hours', 'Late minutes', 'Early minutes', 'Status', 'Notes'];
+  const dHead = ['Employee', 'ID', 'Date', 'Day', 'Sign in', 'Sign out', 'Working hours', 'Late minutes', 'Early minutes', 'Overtime minutes', 'Status', 'Notes'];
   sheetHeader(ws2, 'Daily Attendance Records', sub, dHead.length);
   const rows = [];
   m.employees.forEach((e) => e.daily.forEach((d) => rows.push([e.info.full_name, e.info.employee_code, d.date, d.day, d.sign_in || '', d.sign_out || '',
-    d.worked_minutes ? Number(fmtHours(d.worked_minutes)) : 0, d.late_minutes || 0, d.early_minutes || 0, statusLabel(d.status), d.notes || ''])));
+    d.worked_minutes ? Number(fmtHours(d.worked_minutes)) : 0, d.late_minutes || 0, d.early_minutes || 0, d.overtime_minutes || 0, statusLabel(d.status), d.notes || ''])));
   const end2 = addTable(ws2, 4, dHead, rows);
-  styleSheet(ws2, [24, 10, 12, 8, 9, 9, 13, 12, 12, 16, 60]); footer(ws2, end2);
+  styleSheet(ws2, [24, 10, 12, 8, 9, 9, 13, 12, 12, 14, 16, 60]); footer(ws2, end2);
   const ws3 = wb.addWorksheet('Exceptions');
   sheetHeader(ws3, 'Notes and Approved Exceptions', sub, 2);
   const ex = []; m.employees.forEach((e) => e.notes.forEach((n) => ex.push([e.info.full_name, n])));
